@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Built by check.py against the LECE host it copied: HostDir. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AssemblyName>WireCheck</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="LocalExile.Client.Host" HintPath="$(HostDir)\LocalExile.Client.Host.dll" Private="false" />
+    <Reference Include="LocalExile.Client.Sdk" HintPath="$(HostDir)\LocalExile.Client.Sdk.dll" Private="false" />
+  </ItemGroup>
+</Project>

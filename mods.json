@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "mods": [
+    {"id": "vaalforged-crafting", "name": "VAALFORGED", "description": "The laser bench opens a full-screen window where one currency changes one chosen prefix or suffix of an item.", "author": "Vaalytics", "version": "1.0.2", "compatibleClientVersions": ["0.9.1-beta"], "kind": "feature", "type": "project", "path": "mods/vaalforged-crafting", "depends": ["Game"], "leagues": "all", "settings": true}
+  ]
+}

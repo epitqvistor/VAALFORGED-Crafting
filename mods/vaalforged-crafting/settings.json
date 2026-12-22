@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "settings": {
+    "benchHash": {
+      "type": "integer",
+      "default": 2794751436,
+      "min": 0,
+      "max": 4294967295,
+      "label": "Bench doodad hash",
+      "description": "The HideoutDoodads hash of the bench that opens the forge (the laser bench).",
+      "advanced": true
+    },
+    "conflictUpgradeChance": {
+      "type": "number",
+      "default": 0.5,
+      "min": 0,
+      "max": 1,
+      "format": "percent",
+      "label": "Conflict upgrade chance",
+      "description": "Chance that an Orb of Conflict raises the chosen field's tier."
+    },
+    "enabledCurrencies": {
+      "type": "choices",
+      "default": [
+        "Transmutation",
+        "Augmentation",
+        "Regal",
+        "Exalted",
+        "Alteration",
+        "Chaos",
+        "Conflict",
+        "Divine",
+        "Annulment",
+        "Vaal"
+      ],
+      "options": [
+        "Transmutation",
+        "Augmentation",
+        "Regal",
+        "Exalted",
+        "Alteration",
+        "Chaos",
+        "Conflict",
+        "Divine",
+        "Annulment",
+        "Vaal"
+      ],
+      "label": "Enabled currencies",
+      "description": "The currencies the forge accepts."
+    }
+  }
+}

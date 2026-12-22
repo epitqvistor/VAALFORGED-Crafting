@@ -1,0 +1,4 @@
+<Project>
+  <!-- Intentionally empty: this repository lives under the Vaalytics workspace's projects/, whose Directory.Build.props
+       would otherwise be imported into tests/ and add LocalExile server references. mods/ and Client/ have their own. -->
+</Project>

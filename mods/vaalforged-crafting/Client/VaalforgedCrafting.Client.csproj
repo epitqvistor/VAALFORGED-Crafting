@@ -1,0 +1,53 @@
+<Project>
+  <!-- LECE client plugin for vaalforged-crafting: builds vaalforged-crafting.Client.dll (same pattern as Smart Atlas).
+       Needs the client SDK: NativeModsRoot (a LocalExile-ClientExtender checkout; the Vaalytics workspace's
+       LocalExile-ClientExtender, LECE 1.8.0, is found automatically), or ClientSdkFeed (a folder holding
+       LocalExile.Client.Sdk.<ver>.nupkg). With neither, restore and build do nothing, so Waypoint building every project
+       of a source install does not fail.
+       Build against the lowest LECE that mod.json allows: an older host may refuse a plugin built against a newer SDK.
+       Output: ModClientOutput, else <LocalExileRoot>/Client/Mods/vaalforged-crafting/ when LocalExileRoot is given, else
+       <DeployRoot>/Client/Mods/vaalforged-crafting/, else <repo>/out/Client/Mods/vaalforged-crafting/. -->
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>Vaalytics.Mods.Forge.Client</RootNamespace>
+    <AssemblyName>vaalforged-crafting.Client</AssemblyName>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+
+    <_VaalyticsWorkspace>$([MSBuild]::GetDirectoryNameOfFileAbove('$(MSBuildThisFileDirectory)', 'VAALYTICS_WORKSPACE'))</_VaalyticsWorkspace>
+    <NativeModsRoot Condition="'$(NativeModsRoot)' == '' and '$(_VaalyticsWorkspace)' != '' and Exists('$(_VaalyticsWorkspace)\LocalExile-ClientExtender\src\LocalExile.Client.Sdk\LocalExile.Client.Sdk.csproj')">$(_VaalyticsWorkspace)\LocalExile-ClientExtender\</NativeModsRoot>
+    <NativeModsDir Condition="'$(NativeModsRoot)' != ''">$([MSBuild]::EnsureTrailingSlash('$(NativeModsRoot)'))</NativeModsDir>
+    <_SdkProjectPath Condition="'$(NativeModsDir)' != ''">$(NativeModsDir)src\LocalExile.Client.Sdk\LocalExile.Client.Sdk.csproj</_SdkProjectPath>
+    <_ClientSdk Condition="'$(_SdkProjectPath)' != '' and Exists('$(_SdkProjectPath)')">project</_ClientSdk>
+    <_ClientSdk Condition="'$(_ClientSdk)' == '' and '$(ClientSdkFeed)' != ''">package</_ClientSdk>
+
+    <EnableDefaultItems Condition="'$(_ClientSdk)' == ''">false</EnableDefaultItems>
+    <RestoreAdditionalProjectSources Condition="'$(_ClientSdk)' == 'package'">$(RestoreAdditionalProjectSources);$(ClientSdkFeed)</RestoreAdditionalProjectSources>
+
+    <OutputPath Condition="'$(ModClientOutput)' != ''">$(ModClientOutput)</OutputPath>
+    <OutputPath Condition="'$(ModClientOutput)' == '' and '$(LocalExileRoot)' != '' and '$(_ClientSdk)' != ''">$([MSBuild]::EnsureTrailingSlash('$(LocalExileRoot)'))Client\Mods\vaalforged-crafting\</OutputPath>
+    <OutputPath Condition="'$(ModClientOutput)' == '' and '$(LocalExileRoot)' == '' and '$(DeployRoot)' != ''">$([MSBuild]::EnsureTrailingSlash('$(DeployRoot)'))Client\Mods\vaalforged-crafting\</OutputPath>
+    <!-- Never bin/ inside the mod folder. -->
+    <OutputPath Condition="'$(ModClientOutput)' == '' and '$(LocalExileRoot)' == '' and '$(DeployRoot)' == ''">$(MSBuildThisFileDirectory)..\..\..\out\Client\Mods\vaalforged-crafting\</OutputPath>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(_ClientSdk)' != ''">
+    <!-- Shared contract files in the mod root are compiled in (never a reference to Server/). -->
+    <Compile Include="..\*.cs" Link="Shared\%(Filename)%(Extension)" />
+    <ProjectReference Include="$(_SdkProjectPath)" Condition="'$(_ClientSdk)' == 'project'" Private="false" />
+    <PackageReference Include="LocalExile.Client.Sdk" Version="1.8.0" Condition="'$(_ClientSdk)' == 'package'" ExcludeAssets="runtime" />
+    <None Include="..\mod.json" Link="mod.json" Condition="Exists('..\mod.json')" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
+
+  <PropertyGroup Condition="'$(_ClientSdk)' == ''">
+    <BuildDependsOn />
+  </PropertyGroup>
+</Project>

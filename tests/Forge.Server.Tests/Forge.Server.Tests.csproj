@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Unit tests for the server half, run against the LocalExile release the mod is built for. The item tests read real
+       game data: a copy of the clientDb named in the workspace's vaalytics.config.json (GameFixture); without that file
+       they are skipped. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <LangVersion>latest</LangVersion>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <NoWarn>$(NoWarn);CA1707</NoWarn>
+    <_VaalyticsWorkspace>$([MSBuild]::GetDirectoryNameOfFileAbove('$(MSBuildThisFileDirectory)', 'VAALYTICS_WORKSPACE'))</_VaalyticsWorkspace>
+    <LocalExileRoot Condition="'$(LocalExileRoot)' == '' and '$(_VaalyticsWorkspace)' != ''">$(_VaalyticsWorkspace)\build\LocalExile-v0.9.1-beta\</LocalExileRoot>
+    <LocalExileDir>$([MSBuild]::EnsureTrailingSlash('$(LocalExileRoot)'))</LocalExileDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\mods\vaalforged-crafting\Server\vaalforged-crafting.csproj" />
+    <ProjectReference Include="$(LocalExileDir)src\GameServer.Gateway\GameServer.Gateway.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- What the window makes of the game's texts: the client's files that need no SDK. -->
+    <ClientFile Include="BenchCover;FieldPlates;Fontin;ForgeIds;ForgeLayout;OrbItems;PlateText" />
+    <Compile Include="@(ClientFile->'..\..\mods\vaalforged-crafting\Client\%(Identity).cs')" Link="Client\%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Where GameFixture finds the release's sql/ folder, which builds world.db. -->
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>LocalExileDir</_Parameter1>
+      <_Parameter2>$(LocalExileDir)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.0">
+      <IncludeAssets>runtime; build; native; contentfiles; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+</Project>

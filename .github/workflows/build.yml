@@ -1,0 +1,137 @@
+# Checks and builds the mods on every pull request and on pushes to main. Its job, "build", is the status check that
+# the "Protect main" ruleset requires before a pull request can merge.
+# Mods compile against the releases players run: LocalExile v0.9.1-beta (server half) and LECE 1.8.0 (client half),
+# both checked out as source next to this repository.
+name: build
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      LOCALEXILE_REF: v0.9.1-beta
+      LECE_VERSION: 1.8.0
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@v4
+
+      # Waypoint's Browse panel lists the mods from mods.json, so every entry must match its mods/<id>/mod.json.
+      - name: Check mods.json and mod folders
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $problems = [System.Collections.Generic.List[string]]::new()
+          $index = Get-Content mods.json -Raw | ConvertFrom-Json
+          if ($index.version -ne 1) { $problems.Add('mods.json: version must be 1') }
+          $entries = @($index.mods)
+          $forbidden = '.dll', '.pdb', '.exe', '.zip', '.nupkg', '.so', '.dylib', '.msi', '.bat', '.cmd', '.ps1', '.sh'
+          $folders = @(Get-ChildItem mods -Directory)
+          foreach ($folder in $folders) {
+            $id = $folder.Name
+            $where = "mods/$id"
+            if ($id -cnotmatch '^[a-z0-9][a-z0-9_.-]{0,127}$') { $problems.Add("${where}: the folder name is the mod's id, in lower case"); continue }
+            $manifestPath = Join-Path $folder.FullName 'mod.json'
+            if (-not (Test-Path $manifestPath)) { $problems.Add("${where}: mod.json is missing"); continue }
+            if (-not (Test-Path (Join-Path $folder.FullName 'README.md'))) { $problems.Add("${where}: README.md is missing") }
+            $mod = Get-Content $manifestPath -Raw | ConvertFrom-Json
+            if ($mod.id -cne $id) { $problems.Add("${where}/mod.json: id is not the folder's name") }
+            if ($mod.version -notmatch '^\d+\.\d+\.\d+$') { $problems.Add("${where}/mod.json: version is not <major>.<minor>.<patch>") }
+            if (-not $mod.author) { $problems.Add("${where}/mod.json: author is missing") }
+            elseif ($mod.author -imatch '^(Claude|ChatGPT|GPT-?4|GPT-?5|Gemini|Copilot|OpenAI|Anthropic|LocalExile)$') { $problems.Add("${where}/mod.json: author must be the human author") }
+            if (@($mod.compatibleClientVersions).Count -lt 1) { $problems.Add("${where}/mod.json: compatibleClientVersions needs at least one LocalExile version") }
+
+            $files = @(Get-ChildItem $folder.FullName -Recurse -File | Where-Object {
+              $rel = $_.FullName.Substring($folder.FullName.Length + 1)
+              -not (($rel -split '[/\\]') | Where-Object { $_ -cin 'bin', 'obj' })
+            })
+            $bad = @($files | Where-Object { $forbidden -contains $_.Extension.ToLowerInvariant() })
+            if ($bad.Count) { $problems.Add("${where}: binaries or scripts must not be committed ($($bad.Name -join ', '))") }
+            $size = ($files | Measure-Object Length -Sum).Sum
+            if ($size -gt 50MB) { $problems.Add("${where}: folder is larger than 50 MB") }
+            $icon = Join-Path $folder.FullName 'icon.png'
+            if ((Test-Path $icon) -and (Get-Item $icon).Length -gt 1MB) { $problems.Add("${where}/icon.png: larger than 1 MB") }
+
+            $entry = $entries | Where-Object id -ceq $id
+            if (-not $entry) { $problems.Add("mods.json has no entry for $id"); continue }
+            # Waypoint skips an entry whose path is not exactly mods/<id>.
+            if ($entry.path -cne "mods/$id") { $problems.Add("mods.json ${id}: path must be mods/$id") }
+            foreach ($field in 'name', 'description', 'author', 'version', 'kind') {
+              if ($entry.$field -cne $mod.$field) { $problems.Add("mods.json ${id}: $field '$($entry.$field)' differs from mod.json '$($mod.$field)'") }
+            }
+            if ((@($entry.compatibleClientVersions) -join ',') -cne (@($mod.compatibleClientVersions) -join ',')) { $problems.Add("mods.json ${id}: compatibleClientVersions differ from mod.json") }
+            if ((@($entry.depends) -join ',') -cne (@($mod.depends) -join ',')) { $problems.Add("mods.json ${id}: depends differ from mod.json") }
+          }
+          foreach ($entry in $entries) {
+            if (-not ($folders | Where-Object Name -ceq $entry.id)) { $problems.Add("mods.json lists $($entry.id), but mods/$($entry.id) does not exist") }
+          }
+          if ($problems.Count) { $problems | ForEach-Object { Write-Host "error: $_" }; exit 1 }
+          Write-Host "mods.json matches $($folders.Count) mod folder(s)."
+
+      # LECE treats warnings as errors, so a newer SDK's new analyzer rules can fail its build: pin the SDK.
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.404
+
+      - name: Use that SDK
+        shell: pwsh
+        run: |
+          Set-Content global.json '{ "sdk": { "version": "10.0.404", "rollForward": "disable" } }'
+
+      - name: Find projects
+        id: projects
+        shell: pwsh
+        run: |
+          $server = @(Get-ChildItem mods -Filter *.csproj -Recurse | Where-Object { $_.Directory.Name -eq 'Server' })
+          $client = @(Get-ChildItem mods -Filter *.csproj -Recurse | Where-Object { $_.Directory.Name -eq 'Client' })
+          "any=$(if ($server.Count + $client.Count) { 'true' } else { 'false' })" >> $env:GITHUB_OUTPUT
+          if (-not ($server.Count + $client.Count)) { Write-Host 'No mod projects to build.' }
+
+      - name: Check out LocalExile ${{ env.LOCALEXILE_REF }}
+        if: steps.projects.outputs.any == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: LocalExile/LocalExile
+          ref: ${{ env.LOCALEXILE_REF }}
+          path: localexile
+
+      - name: Check out LECE ${{ env.LECE_VERSION }}
+        if: steps.projects.outputs.any == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: LocalExile/LocalExile-ClientExtender
+          ref: ${{ env.LECE_VERSION }}
+          path: lece
+
+      - name: Build
+        if: steps.projects.outputs.any == 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          dotnet --version
+          foreach ($project in Get-ChildItem mods -Filter *.csproj -Recurse) {
+            switch ($project.Directory.Name) {
+              'Server' { dotnet build $project.FullName -c Release -p:LocalExileRoot="${{ github.workspace }}\localexile" }
+              'Client' { dotnet build $project.FullName -c Release -p:NativeModsRoot="${{ github.workspace }}\lece" }
+              default { continue }
+            }
+            if ($LASTEXITCODE -ne 0) { throw "Build failed: $($project.FullName)" }
+          }
+
+      # The tests that need the game's own data (client.db, not in this repository) are skipped here.
+      - name: Tests
+        if: steps.projects.outputs.any == 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($project in Get-ChildItem tests -Filter *.csproj -Recurse) {
+            dotnet test $project.FullName -c Release -p:LocalExileRoot="${{ github.workspace }}\localexile"
+            if ($LASTEXITCODE -ne 0) { throw "Tests failed: $($project.FullName)" }
+          }

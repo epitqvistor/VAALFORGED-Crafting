@@ -1,0 +1,3 @@
+# .ui files are stored as the 3.29 client reads them: UTF-16LE with BOM and CRLF. No line-ending conversion
+# (it would insert bytes into UTF-16 text).
+*.ui -text

@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "modId": "vaalforged-crafting",
+  "tables": {
+    "MtxTypes": {
+      "modify": [
+        {
+          "id": "Metadata/Items/Hideout/HideoutVaalSalvageBench2",
+          "fields": {
+            "Name": "VAALFORGED"
+          }
+        }
+      ]
+    }
+  }
+}

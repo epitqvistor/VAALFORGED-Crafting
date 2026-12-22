@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="mods/vaalforged-crafting/Server/vaalforged-crafting.csproj" />
+  <Project Path="mods/vaalforged-crafting/Client/VaalforgedCrafting.Client.csproj" />
+  <Project Path="tests/Forge.Tests/Forge.Tests.csproj" />
+  <Project Path="tests/Forge.Server.Tests/Forge.Server.Tests.csproj" />
+</Solution>

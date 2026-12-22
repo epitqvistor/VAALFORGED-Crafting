@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Project mod. Builds through mods/Directory.Build.props against LocalExile's GameServer.Modding, Gateway, Core and
+       Game module, into vaalforged-crafting.dll. The root *.cs files (shared with the client and the tests) are compiled in. -->
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Forge.Server.Tests" />
+  </ItemGroup>
+
+</Project>

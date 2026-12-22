@@ -1,0 +1,19 @@
+# Build / IDE
+bin/
+obj/
+.vs/
+.idea/
+*.user
+*.suo
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Logs
+*.log
+
+# Build output
+artifacts/
+out/
+.superpowers/
